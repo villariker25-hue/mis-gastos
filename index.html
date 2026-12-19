@@ -138,6 +138,15 @@
   tr:last-child td { border-bottom: none; }
   .scroll { overflow-x: auto; }
 
+  .combo { position: relative; }
+  .sug {
+    position: absolute; left: 0; top: calc(100% + 4px); z-index: 30; min-width: 100%; width: max-content; max-width: 300px; list-style: none;
+    background: var(--card); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 6px 18px rgba(0,0,0,.2); overflow: hidden;
+  }
+  .sug li { padding: 11px 14px; cursor: pointer; font-size: .95rem; }
+  .sug li small { color: var(--muted); margin-left: 6px; }
+  .sug li:hover, .sug li[aria-selected="true"] { background: var(--card2); }
+
   dialog {
     margin: auto; width: min(460px, calc(100vw - 20px)); max-height: calc(100vh - 20px); overflow-y: auto;
     background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px;
@@ -239,11 +248,20 @@
       <div class="card gap" id="formGasto">
         <h2>Añadir gasto</h2>
         <div class="row" style="margin:10px 0 0;">
-          <div class="w2"><label for="gNombre">Concepto</label><input type="text" id="gNombre" autocomplete="off"></div>
+          <div class="w2 combo"><label for="gNombre">Concepto</label><input type="text" id="gNombre" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="sug" aria-autocomplete="list">
+            <ul class="sug" id="sug" role="listbox" aria-label="Sugerencias" hidden></ul></div>
           <div><label for="gImporte">Importe (€)</label><input type="number" id="gImporte" min="0" step="0.01" inputmode="decimal"></div>
           <div><label for="gCat">Categoría</label><select id="gCat"></select></div>
           <div><label for="gFecha">Fecha</label><input type="date" id="gFecha"></div>
           <div><button class="btn" id="gAdd">Añadir</button></div>
+        </div>
+      </div>
+
+      <div class="card gap" id="permitir">
+        <h2>¿Me lo puedo permitir?</h2>
+        <div class="row" style="margin:10px 0 0; align-items:center;">
+          <div style="flex:0 1 150px;"><input type="number" id="pPrecio" min="0" step="0.01" inputmode="decimal" placeholder="Precio (€)" aria-label="Precio de lo que quieres comprar"></div>
+          <div style="flex:1 1 240px;" id="pRes" role="status"></div>
         </div>
       </div>
 
@@ -281,15 +299,32 @@
           <p class="muted intro">Se repiten cada mes. Márcalos cuando los pagues.</p>
           <ul class="lista" id="listaFijos"></ul>
           <div class="row" style="margin:12px 0 0;">
-            <div class="w2"><label for="fNombre">Nuevo gasto fijo</label><input type="text" id="fNombre" placeholder="Luz, internet, gimnasio" autocomplete="off"></div>
+            <div class="w2"><label for="fNombre">Nuevo gasto fijo</label><input type="text" id="fNombre" placeholder="Luz, agua, internet" autocomplete="off"></div>
             <div><label for="fImporte">€ al mes</label><input type="number" id="fImporte" min="0" step="0.01" inputmode="decimal"></div>
             <div><button class="btn sec" id="fAdd">Añadir fijo</button></div>
           </div>
         </div>
 
         <div class="card full">
+          <h2>Suscripciones</h2>
+          <p class="muted intro" id="suTotal"></p>
+          <ul class="lista" id="listaSubs"></ul>
+          <div class="row" style="margin:12px 0 0;">
+            <div class="w2"><label for="suNombre">Nueva suscripción</label><input type="text" id="suNombre" placeholder="Netflix, Spotify, gimnasio" autocomplete="off"></div>
+            <div><label for="suImporte">Importe (€)</label><input type="number" id="suImporte" min="0" step="0.01" inputmode="decimal"></div>
+            <div><label for="suCada">Se paga</label><select id="suCada">
+              <option value="1">Cada mes</option><option value="12">Cada año</option><option value="6">Cada 6 meses</option><option value="3">Cada 3 meses</option>
+            </select></div>
+            <div data-su hidden><label for="suFecha">Próximo pago</label><input type="date" id="suFecha"></div>
+            <div data-su hidden><label for="suCat">Categoría</label><select id="suCat"></select></div>
+            <div><button class="btn sec" id="suAdd">Añadir</button></div>
+          </div>
+          <div style="margin-top:12px;" id="suMoverCaja"><label for="suMover">¿Ya la tenías apuntada en otra lista?</label><select id="suMover"></select></div>
+        </div>
+
+        <div class="card full">
           <h2>Gastos que no son mensuales</h2>
-          <p class="muted intro">Seguros, ITV, suscripciones anuales. Te digo cuánto apartar cada mes para que no te pillen por sorpresa.</p>
+          <p class="muted intro">Seguros, ITV, impuestos. Te digo cuánto apartar cada mes para que no te pillen por sorpresa.</p>
           <ul class="lista" id="listaAnuales"></ul>
           <div class="row" style="margin:12px 0 0;">
             <div class="w2"><label for="aNombre">Concepto</label><input type="text" id="aNombre" placeholder="Seguro del coche" autocomplete="off"></div>
@@ -318,6 +353,12 @@
     <section id="tab-saldo">
       <div class="card hero gap" id="saldoHero"></div>
       <div class="stats gap" id="saldoStats"></div>
+      <div class="card gap">
+        <h2>Fondo de emergencia</h2>
+        <p class="muted intro">Dinero guardado para vivir unos meses si te quedas sin ingresos. Se compara con lo que tienes en ahorros.</p>
+        <div class="row" style="margin:0;"><div style="flex:0 1 220px;"><label for="fondo">Quiero cubrir (meses de gastos)</label><input type="number" id="fondo" min="0" max="36" step="1" inputmode="numeric" placeholder="Por ejemplo, 4"></div></div>
+        <div id="fondoInfo"></div>
+      </div>
       <div class="card gap">
         <h2>Apuntar saldo</h2>
         <p class="muted intro">Mira tu banco de vez en cuando (al cobrar es buen momento) y apunta lo que hay.</p>
@@ -402,7 +443,7 @@
 (function () {
   'use strict';
   // Actualizar en cada cambio publicado (se ve al pie de Ajustes)
-  const VERSION = '19 de diciembre de 2026';
+  const VERSION = '19 de diciembre de 2026 (2)';
   // OJO: todas las apps de este dominio comparten el almacenamiento del navegador.
   // Estas claves son propias para no mezclarse nunca con la app de casa.
   const K_DATOS = 'misGastos_v1', K_TEMA = 'misGastos_tema', K_COPIA = 'misGastos_copia';
@@ -444,14 +485,16 @@
   }
 
   // ---------- Estado ----------
-  // fixed:    [{id, name, amount, since}]                       gastos de todos los meses
-  // yearly:   [{id, name, amount, every, next, since, cat}]     gastos no mensuales
+  // fixed:    [{id, name, amount, since, sub}]                  gastos de todos los meses
+  // yearly:   [{id, name, amount, every, next, since, cat, sub}] gastos no mensuales
+  //                                                              sub = es una suscripción (solo cambia en qué lista sale)
+  // fondo:    meses de gastos que se quieren tener ahorrados (0 = sin meta)
   // balances: [{id, date, bank, savings, cierre}]               fotos del saldo; cierre = mes que
   //                                                              ya está contado entero en esa foto
   // months:   { "2027-01": { salary, variable:[], extra:[], paid:{idFijo:{on, amount, name, mt}} } }
   function vacio() {
     return {
-      activeMonth: '', monthStartDay: 20, goal: 0, budgets: {}, customCats: {}, hiddenCats: [],
+      activeMonth: '', monthStartDay: 20, goal: 0, fondo: 0, budgets: {}, customCats: {}, hiddenCats: [],
       fixed: [], yearly: [], balances: [], months: {}, cfgMt: {}, deleted: {}, revived: {}, resetAt: 0, updatedAt: 0
     };
   }
@@ -477,7 +520,7 @@
     guardarLocal();
     subir();
   }
-  const AJUSTES = ['activeMonth', 'monthStartDay', 'goal', 'budgets', 'customCats', 'hiddenCats'];
+  const AJUSTES = ['activeMonth', 'monthStartDay', 'goal', 'fondo', 'budgets', 'customCats', 'hiddenCats'];
   const marca = (...ks) => ks.forEach(k => { S.cfgMt[k] = now(); });
 
   // Contenido en forma canónica: ignora vacíos y el orden, para comparar sin falsos cambios
@@ -568,7 +611,7 @@
     const pagos = mirar(k).paid, filas = [];
     S.fixed.forEach(f => {
       const p = pagos[f.id], on = !!(p && p.on);
-      if (on || !f.since || f.since <= k) filas.push({ id: f.id, name: f.name, amount: on ? p.amount : f.amount, on, vivo: true });
+      if (on || !f.since || f.since <= k) filas.push({ id: f.id, name: f.name, amount: on ? p.amount : f.amount, on, vivo: true, sub: !!f.sub });
     });
     Object.keys(pagos).forEach(id => {
       if (pagos[id].on && !S.fixed.some(f => f.id === id)) filas.push({ id, name: pagos[id].name, amount: pagos[id].amount, on: true, vivo: false });
@@ -637,6 +680,64 @@
     return { fecha, base: b, primero, conSueldo, bank: Math.round((b.bank + mov) * 100) / 100, savings: b.savings };
   }
 
+  // Cuánto toca por día en el mes abierto
+  function ritmo(k, c) {
+    const [ini, fin] = rango(k), hoy = new Date(), antes = hoy < ini, quedan = dias(antes ? ini : hoy, fin) + 1, hoyS = hoyIso();
+    const gastoHoy = antes ? 0 : suma(mirar(k).variable.filter(g => g.date === hoyS), g => g.amount - (g.pot || 0));
+    const presupuesto = (c.libre + gastoHoy) / Math.max(1, quedan);
+    return { fin, antes, quedan, gastoHoy, presupuesto, resta: presupuesto - gastoHoy };
+  }
+  const ultimoSaldo = () => S.balances.slice().sort((a, b) => a.date === b.date ? (a.id < b.id ? -1 : 1) : a.date < b.date ? -1 : 1).pop();
+
+  // ¿Puedo comprar algo de este precio hoy? nivel: si | justo | ahorro | no
+  function permitir(precio, k) {
+    const c = calcular(k), r = ritmo(k, c), queda = c.libre - precio, sig = r.antes ? r.quedan : r.quedan - 1;
+    const dia = sig > 0 ? queda / sig : 0;                    // por día, de mañana al final del mes
+    const o = { queda, dia, sig, fin: r.fin, antes: r.antes, presupuesto: r.presupuesto };
+    if (queda >= -0.004) o.nivel = !r.antes && precio <= r.resta + 0.004 ? 'hoy' : sig <= 0 || dia >= r.presupuesto * 0.6 ? 'si' : 'justo';
+    else if (queda + S.goal >= -0.004) { o.nivel = 'ahorro'; o.ahorrarias = queda + S.goal; }
+    else { o.nivel = 'no'; o.faltan = -(queda + S.goal); }
+    return o;
+  }
+
+  // Meta del fondo de emergencia y cuándo se llega al ritmo actual
+  function calcularFondo() {
+    const cm = costeMes(), u = ultimoSaldo(), meta = cm.v * S.fondo, tengo = u ? u.savings : 0, falta = Math.max(0, meta - tengo);
+    const ok = cerrados().filter(k => mirar(k).salary != null).slice(-6);
+    const alMes = ok.length ? suma(ok, k => calcular(k).ahorro) / ok.length : S.goal;
+    const n = falta > 0.004 && alMes > 0 ? Math.ceil(falta / alMes - 1e-9) : 0;
+    return { meta, tengo, falta, alMes, real: ok.length, n, cuando: n ? mover(S.activeMonth, n - 1) : '', provisional: !cm.n, cubre: cm.v > 0 ? tengo / cm.v : 0 };
+  }
+
+  // ---------- Autocompletar el concepto ----------
+  const plano = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const CONOCIDOS = {
+    'Supermercado': 'Mercadona,Lidl,Carrefour,Dia,Aldi,Alcampo,Consum,Eroski,Hipercor,Ahorramas,Froiz,Gadis,BM Supermercados,Supermercado',
+    'Comida': 'Panadería,Frutería,Carnicería',
+    'Restaurantes': "McDonald's,Burger King,KFC,Telepizza,Domino's,Glovo,Just Eat,Uber Eats,Cafetería,Restaurante",
+    'Transporte': 'Metro,Autobús,Renfe,Uber,Cabify,Bolt,Taxi,Parking,Peaje',
+    'Gasolina': 'Repsol,Cepsa,Moeve,BP,Shell,Galp,Ballenoil,Plenergy,Gasolina',
+    'Ocio': 'Cine,Steam,Concierto,Entradas',
+    'Ropa': 'Zara,Primark,H&M,Pull&Bear,Decathlon',
+    'Salud': 'Farmacia,Dentista,Óptica,Peluquería',
+    'Hogar': 'Ikea,Leroy Merlin,Ferretería',
+    'Otros': 'Amazon,AliExpress,El Corte Inglés'
+  };
+  // Primero lo que tú ya has apuntado (con la última categoría que le pusiste); después, comercios conocidos
+  function sugerencias(t) {
+    const q = plano(t), m = {};
+    Object.keys(S.months).sort().forEach(k => S.months[k].variable.forEach(g => {
+      const n = plano(g.name), x = m[n] || (m[n] = { veces: 0, mt: -1 });
+      x.veces++; if ((g.mt || 0) >= x.mt) Object.assign(x, { mt: g.mt || 0, name: g.name, cat: g.cat });
+    }));
+    const mios = Object.values(m).sort((a, b) => b.veces - a.veces || b.mt - a.mt);
+    if (!q) return mios.slice(0, 4);
+    const otros = [];
+    Object.keys(CONOCIDOS).forEach(cat => CONOCIDOS[cat].split(',').forEach(name => { if (!m[plano(name)]) otros.push({ name, cat: cats().includes(cat) ? cat : '' }); }));
+    const empieza = x => plano(x.name).startsWith(q), dentro = x => plano(x.name).split(/\s+/).some((w, i) => i && w.startsWith(q));
+    return [].concat(mios.filter(empieza), mios.filter(x => !empieza(x) && dentro(x)), otros.filter(empieza)).slice(0, 4);
+  }
+
   // ---------- Pintar ----------
   const pone = (id, html) => { $(id).innerHTML = html; };
   function valor(id, v) { if (document.activeElement !== $(id)) $(id).value = v; }
@@ -667,6 +768,17 @@
     pone('iMes', [a, b].map(k => `<option value="${k}"${k === sel ? ' selected' : ''}>${nombreMes(k)} (${rangoTxt(k, dia)})</option>`).join(''));
   }
 
+  const filaFijo = f => `<li><span class="n">${esc(f.name)}${f.sub ? `<small>${fmt(f.amount * 12)} al año</small>` : ''}</span>
+      <button class="chk${f.on ? ' on' : ''}" data-a="pagar" data-id="${f.id}" aria-pressed="${f.on}">${f.on ? '✓ Pagado' : 'Por pagar'}</button>
+      ${f.vivo ? `<input class="imp" type="number" min="0" step="0.01" inputmode="decimal" value="${f.amount}" data-c="fijo" data-id="${f.id}" aria-label="Importe de ${esc(f.name)}">
+      <button class="ico" data-a="delFijo" data-id="${f.id}" aria-label="Quitar ${esc(f.name)}">✕</button>` : `<span class="a">${fmt(f.amount)}</span>`}</li>`;
+  function filaAnual(y) {
+    const d = deIso(y.next), falta = dias(new Date(), d), ap = apartar(y, S.activeMonth), ya = yaApartado(y, S.activeMonth);
+    const cuando = falta < 0 ? `<span class="red">venció el ${larga(d)}</span>` : falta <= 30 ? `<span class="orange">${falta === 0 ? 'hoy' : 'en ' + falta + (falta === 1 ? ' día' : ' días')}, el ${larga(d)}</span>` : larga(d);
+    return `<li><span class="n">${esc(y.name)} · ${fmt(y.amount)}<small>${cuando} · ${ap > 0 ? `aparta ${fmt(ap)} este mes` : 'ya está apartado'}${ya > 0 ? ` · llevas ${fmt(ya)}` : ''}</small></span>
+        <button class="chk" data-a="pagarAnual" data-id="${y.id}">Ya lo he pagado</button><button class="ico" data-a="delAnual" data-id="${y.id}" aria-label="Borrar ${esc(y.name)}">✕</button></li>`;
+  }
+
   function pintarMes() {
     const k = verMes, abierto = k === S.activeMonth, c = calcular(k);
     $('mesNombre').textContent = nombreMes(k);
@@ -694,21 +806,14 @@
       <span class="a green">+${fmt(x.amount)}</span><button class="ico" data-a="delExtra" data-id="${x.id}" aria-label="Borrar ${esc(x.name)}">✕</button></li>`).join(''));
     $('totalIngresos').textContent = fmt(c.ingresos);
 
-    // Fijos
-    pone('listaFijos', c.fijos.length ? c.fijos.map(f => `<li><span class="n">${esc(f.name)}</span>
-      <button class="chk${f.on ? ' on' : ''}" data-a="pagar" data-id="${f.id}" aria-pressed="${f.on}">${f.on ? '✓ Pagado' : 'Por pagar'}</button>
-      ${f.vivo ? `<input class="imp" type="number" min="0" step="0.01" inputmode="decimal" value="${f.amount}" data-c="fijo" data-id="${f.id}" aria-label="Importe de ${esc(f.name)}">
-      <button class="ico" data-a="delFijo" data-id="${f.id}" aria-label="Quitar ${esc(f.name)}">✕</button>` : `<span class="a">${fmt(f.amount)}</span>`}</li>`).join('')
+    // Fijos, suscripciones y no mensuales
+    const fj = c.fijos.filter(f => !f.sub), subs = suma(c.fijos.filter(f => f.sub), f => f.amount);
+    pone('listaFijos', fj.length || subs ? fj.map(filaFijo).join('')
+      + (subs ? `<li><span class="n muted">Suscripciones</span><span class="a">${fmt(subs)}</span></li>` : '')
       + `<li style="border:none;"><span class="n muted">Total al mes</span><b>${fmt(c.pagado + c.pendiente)}</b></li>`
       : '<li class="empty">Añade el alquiler, la luz, internet y lo que pagues todos los meses.</li>');
-
-    // No mensuales
-    pone('listaAnuales', S.yearly.length ? S.yearly.slice().sort((p, q) => p.next < q.next ? -1 : 1).map(y => {
-      const d = deIso(y.next), falta = dias(new Date(), d), ap = apartar(y, S.activeMonth), ya = yaApartado(y, S.activeMonth);
-      const cuando = falta < 0 ? `<span class="red">venció el ${larga(d)}</span>` : falta <= 30 ? `<span class="orange">${falta === 0 ? 'hoy' : 'en ' + falta + (falta === 1 ? ' día' : ' días')}, el ${larga(d)}</span>` : larga(d);
-      return `<li><span class="n">${esc(y.name)} · ${fmt(y.amount)}<small>${cuando} · ${ap > 0 ? `aparta ${fmt(ap)} este mes` : 'ya está apartado'}${ya > 0 ? ` · llevas ${fmt(ya)}` : ''}</small></span>
-        <button class="chk" data-a="pagarAnual" data-id="${y.id}">Ya lo he pagado</button><button class="ico" data-a="delAnual" data-id="${y.id}" aria-label="Borrar ${esc(y.name)}">✕</button></li>`;
-    }).join('') : '<li class="empty">Todavía no hay ninguno.</li>');
+    pone('listaAnuales', S.yearly.filter(y => !y.sub).sort((p, q) => p.next < q.next ? -1 : 1).map(filaAnual).join('') || '<li class="empty">Todavía no hay ninguno.</li>');
+    pintarSubs(c); pintarPermitir();
 
     // Categorías del mes
     const pc = Object.entries(porCategoria(k));
@@ -764,18 +869,64 @@
         <button class="btn" data-a="irSueldo" style="max-width:220px; margin-top:12px;">Poner mi sueldo</button>`);
       return;
     }
-    const [ini, fin] = rango(k), hoy = new Date(), desde = hoy < ini ? ini : hoy, quedan = dias(desde, fin) + 1;
+    const { fin, antes, quedan, gastoHoy, resta } = ritmo(k, c);
     if (quedan <= 0 || c.libre < 0) {
       pone('hoy', c.libre < 0
         ? `<div class="k">Te has pasado este mes</div><div class="v red">${fmt(-c.libre)}</div><div class="s">${S.goal ? `de lo que podías gastar ahorrando ${fmt(S.goal)}` : 'más de lo que te entra'}</div>${cuenta}`
         : `<div class="k">Te ha sobrado</div><div class="v green">${fmt(c.libre)}</div><div class="s">El mes ya ha terminado: ciérralo cuando cuadre.</div>${cuenta}`);
       return;
     }
-    const hoyS = hoyIso(), gastoHoy = hoy < ini ? 0 : suma(mirar(k).variable.filter(g => g.date === hoyS), g => g.amount - (g.pot || 0));
-    const presupuesto = (c.libre + gastoHoy) / quedan, resta = presupuesto - gastoHoy;
-    pone('hoy', `<div class="k">${hoy < ini ? 'Podrás gastar al día' : 'Hoy puedes gastar'}</div>
+    pone('hoy', `<div class="k">${antes ? 'Podrás gastar al día' : 'Hoy puedes gastar'}</div>
       <div class="v ${resta >= 0 ? 'green' : 'orange'}">${fmt(Math.max(0, resta))}</div>
       <div class="s">${resta < 0 ? `Hoy llevas ${fmt(gastoHoy)}, ${fmt(-resta)} más de lo que tocaba. ` : gastoHoy > 0 ? `Hoy llevas ${fmt(gastoHoy)}. ` : ''}Te quedan <b>${fmt(c.libre)}</b> para ${quedan} ${quedan === 1 ? 'día' : 'días'}, hasta el ${corta(fin)}.</div>${cuenta}`);
+  }
+
+  function pintarPermitir() {
+    const k = S.activeMonth, p = parseFloat($('pPrecio').value), c = calcular(k);
+    $('permitir').hidden = verMes !== k;
+    if (verMes !== k) return;
+    if (!c.puesto) { pone('pRes', '<span class="muted">Pon antes tu sueldo de este mes.</span>'); return; }
+    if (ritmo(k, c).quedan <= 0) { pone('pRes', `<span class="muted">${nombreMes(k)} ya ha terminado: ciérralo y pon el sueldo nuevo.</span>`); return; }
+    if (!(p > 0)) { pone('pRes', '<span class="muted">Escribe un precio y te digo cómo quedaría tu mes.</span>'); return; }
+    const o = permitir(p, k), hasta = corta(o.fin), u = ultimoSaldo();
+    const porDia = o.sig > 0 ? `Te quedarían <b>${fmt(o.dia)}</b> al día hasta el ${hasta}${o.antes || o.nivel === 'hoy' ? '' : `, en vez de ${fmt(o.presupuesto)}`}.` : `Acabarías el mes con <b>${fmt(o.queda)}</b> libres.`;
+    const t = {
+      hoy: ['green', 'Sí, cabe en lo de hoy.', porDia],
+      si: ['green', 'Sí.', porDia],
+      justo: ['orange', 'Sí, pero irías justo.', porDia],
+      ahorro: ['orange', 'Solo si ahorras menos.', `Este mes ahorrarías <b>${fmt(o.ahorrarias)}</b> en vez de ${fmt(S.goal)}.`],
+      no: ['red', 'Con lo de este mes, no.', `Te faltarían <b>${fmt(o.faltan)}</b>${S.goal ? ' aunque no ahorrases nada' : ''}.${u && u.savings > 0 ? ` En ahorros tienes ${fmt(u.savings)}.` : ''}`]
+    }[o.nivel];
+    pone('pRes', `<b class="${t[0]}">${t[1]}</b> ${t[2]} <button class="chk" data-a="permitirApuntar" style="margin:6px 0 0; display:block;">Lo he comprado: apuntarlo</button>`);
+  }
+
+  function pintarFondo() {
+    valor('fondo', S.fondo || '');
+    const f = calcularFondo();
+    if (!(S.fondo > 0)) { pone('fondoInfo', '<p class="muted" style="margin-top:10px;">Lo habitual es entre 3 y 6 meses.</p>'); return; }
+    if (!(f.meta > 0)) { pone('fondoInfo', '<p class="muted" style="margin-top:10px;">Apunta tus gastos fijos y te digo cuánto necesitas.</p>'); return; }
+    const pct = Math.min(100, f.tengo / f.meta * 100), hecho = f.falta <= 0.004;
+    const base = f.real ? `lo que ahorras de media (${fmt(f.alMes)} al mes)` : `tu objetivo de ${fmt(S.goal)} al mes`;
+    const plazo = hecho ? '<b class="green">Ya lo tienes cubierto.</b>'
+      : f.n > 120 ? `Con ${base} tardarías más de 10 años.`
+      : f.n ? `Con ${base} llegarías en <b>${nombreMes(f.cuando).toLowerCase()}</b>.`
+      : f.real ? 'Ahora mismo no estás ahorrando, así que no avanza.' : 'Pon en Ajustes cuánto quieres ahorrar al mes y te digo cuándo llegarías.';
+    pone('fondoInfo', `<div class="cat"><div class="t"><span><b>${fmt(f.tengo)}</b> <span class="muted">de ${fmt(f.meta)}</span></span><span class="d"><b>${Math.floor(pct)} %</b></span></div>
+      <div class="b"><i style="width:${Math.max(0, pct)}%; background:var(--fill-green);"></i></div></div>
+      <p style="margin-top:10px; font-size:.93rem;">${hecho ? '' : `Te faltan <b>${fmt(f.falta)}</b>. `}${plazo}</p>
+      ${ultimoSaldo() ? '' : '<p class="muted" style="margin-top:6px;">Aún no has apuntado cuánto tienes en ahorros.</p>'}
+      ${f.provisional ? '<p class="muted" style="margin-top:6px;">La meta es provisional y subirá: hasta que cierres un mes solo conozco los gastos que ya has apuntado.</p>' : ''}`);
+  }
+
+  function pintarSubs(c) {
+    const fs = S.fixed.filter(f => f.sub), ys = S.yearly.filter(y => y.sub), anual = suma(fs, f => f.amount * 12) + suma(ys, y => y.amount * 12 / y.every);
+    pone('suTotal', anual > 0 ? `Te cuestan <b style="color:var(--text);">${fmt(anual)} al año</b>, ${fmt(anual / 12)} al mes.` : 'Ponlas aquí y verás lo que te cuestan al año entre todas.');
+    pone('listaSubs', c.fijos.filter(f => f.sub).map(filaFijo).concat(ys.slice().sort((p, q) => p.next < q.next ? -1 : 1).map(filaAnual)).join('') || '<li class="empty">Ninguna todavía.</li>');
+    const cat = $('suCat').value; pone('suCat', opcionesCat()); $('suCat').value = cats().includes(cat) ? cat : cats().includes('Ocio') ? 'Ocio' : cats()[0];
+    const op = l => l.map(x => `<option value="${x.id}">${esc(x.name)} · ${fmt(x.amount)}</option>`).join('');
+    const fuera = S.fixed.concat(S.yearly).filter(x => !x.sub), dentro = fs.concat(ys);
+    $('suMoverCaja').hidden = !fuera.length && !dentro.length;
+    if (document.activeElement !== $('suMover')) pone('suMover', `<option value="">Elegir…</option>${fuera.length ? `<optgroup label="Pasar a suscripciones">${op(fuera)}</optgroup>` : ''}${dentro.length ? `<optgroup label="Sacar de suscripciones">${op(dentro)}</optgroup>` : ''}`);
   }
 
   function pintarGastos() {
@@ -824,6 +975,7 @@
         t.unshift(['Sin ingresos aguantarías', n < 1 ? 'menos de 1 mes' : n.toLocaleString('es-ES', { maximumFractionDigits: 1 }) + (n < 1.05 ? ' mes' : ' meses'), cm.n ? 'gastando como hasta ahora' : 'estimación provisional']);
       }
     }
+    pintarFondo();
     const pot = suma(S.yearly, y => yaApartado(y, S.activeMonth) + apartar(y, S.activeMonth));
     if (pot > 0) t.push(['Reservado para pagos futuros', fmt(pot), 'de los gastos no mensuales']);
     pone('saldoStats', t.map(x => `<div class="stat"><div class="k">${x[0]}</div><div class="v">${x[1]}</div><div class="s">${x[2]}</div></div>`).join(''));
@@ -949,15 +1101,79 @@
   const limpiar = (...ids) => ids.forEach(i => { $(i).value = ''; $(i).removeAttribute('aria-invalid'); });
   const fechas = () => { $('gFecha').value = hoyIso(); $('sFecha').value = hoyIso(); };
   const intro = (campo, boton) => $(campo).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $(boton).click(); } });
-  [['gNombre', 'gAdd'], ['gImporte', 'gAdd'], ['xImporte', 'xAdd'], ['fImporte', 'fAdd'], ['sAhorros', 'sAdd'], ['cNombre', 'cAdd'], ['iCodigo', 'iConectar']].forEach(p => intro(...p));
+  [['gImporte', 'gAdd'], ['suImporte', 'suAdd'], ['xImporte', 'xAdd'], ['fImporte', 'fAdd'], ['sAhorros', 'sAdd'], ['cNombre', 'cAdd'], ['iCodigo', 'iConectar']].forEach(p => intro(...p));
 
   $('gAdd').addEventListener('click', () => {
     const name = texto('gNombre'); if (!name) return;
     const amount = numero('gImporte', 0); if (amount === null) return;
     mes(verMes).variable.push({ id: uid(), name, amount, cat: $('gCat').value, date: $('gFecha').value || hoyIso(), mt: now() });
+    catAMano = false; cerrarSug();
     limpiar('gNombre', 'gImporte'); $('gFecha').value = hoyIso();
     save(); render();
   });
+  // Sugerencias al escribir el concepto
+  let sug = [], sugI = -1, catAMano = false;
+  function cerrarSug() { sug = []; sugI = -1; $('sug').hidden = true; $('gNombre').setAttribute('aria-expanded', 'false'); $('gNombre').removeAttribute('aria-activedescendant'); }
+  function pintarSug() {
+    if (!sug.length) { cerrarSug(); return; }
+    pone('sug', sug.map((x, i) => `<li role="option" id="sug${i}" data-i="${i}" aria-selected="${i === sugI}">${esc(x.name)}${x.cat ? `<small>${esc(catInfo(x.cat).emoji)} ${esc(x.cat)}</small>` : ''}</li>`).join(''));
+    $('sug').hidden = false; $('gNombre').setAttribute('aria-expanded', 'true');
+    if (sugI >= 0) $('gNombre').setAttribute('aria-activedescendant', 'sug' + sugI); else $('gNombre').removeAttribute('aria-activedescendant');
+  }
+  function elegirSug(i) {
+    const x = sug[i]; if (!x) return;
+    $('gNombre').value = x.name; if (cats().includes(x.cat)) $('gCat').value = x.cat;
+    catAMano = false; cerrarSug(); $('gNombre').removeAttribute('aria-invalid'); $('gImporte').focus();
+  }
+  // Si el concepto es justo uno conocido, su categoría se pone sola (salvo que la hayas elegido tú)
+  function catSola() {
+    const q = plano($('gNombre').value); if (!q || catAMano) return;
+    const x = sugerencias(q).find(y => plano(y.name) === q);
+    if (x && cats().includes(x.cat)) $('gCat').value = x.cat;
+  }
+  const abrirSug = () => {
+    const q = plano($('gNombre').value); sug = sugerencias(q); sugI = -1;
+    if (sug.length === 1 && plano(sug[0].name) === q) sug = [];
+    pintarSug();
+  };
+  $('gNombre').addEventListener('input', () => { abrirSug(); catSola(); });
+  $('gNombre').addEventListener('focus', abrirSug);
+  $('gNombre').addEventListener('blur', cerrarSug);
+  $('gNombre').addEventListener('keydown', e => {
+    if (!sug.length) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sugI = (sugI + (e.key === 'ArrowDown' ? 1 : sugI < 0 ? 0 : -1) + sug.length) % sug.length; pintarSug(); }
+    else if (e.key === 'Escape') cerrarSug();
+    else if (e.key === 'Enter' && sugI >= 0) { e.preventDefault(); e.stopImmediatePropagation(); elegirSug(sugI); }
+  });
+  $('sug').addEventListener('mousedown', e => e.preventDefault());   // que tocar la lista no la cierre antes de elegir
+  $('sug').addEventListener('click', e => { const li = e.target.closest('li'); if (li) elegirSug(+li.dataset.i); });
+  $('gCat').addEventListener('change', () => { catAMano = true; });
+
+  intro('gNombre', 'gAdd');                                  // después del teclado de las sugerencias: Enter elige o añade
+
+  $('pPrecio').addEventListener('input', pintarPermitir);
+  $('fondo').addEventListener('change', e => { S.fondo = Math.min(36, Math.max(0, Math.round(parseFloat(e.target.value)) || 0)); e.target.value = S.fondo || ''; marca('fondo'); save(); render(); });
+
+  const verSu = () => document.querySelectorAll('[data-su]').forEach(d => { d.hidden = $('suCada').value === '1'; });
+  $('suCada').addEventListener('change', verSu);
+  $('suAdd').addEventListener('click', () => {
+    const name = texto('suNombre'); if (!name) return;
+    const amount = numero('suImporte', 0); if (amount === null) return;
+    const every = +$('suCada').value;
+    if (every === 1) S.fixed.push({ id: uid(), name, amount, since: verMes < S.activeMonth ? verMes : S.activeMonth, sub: true, mt: now() });
+    else {
+      if (!texto('suFecha')) return;
+      S.yearly.push({ id: uid(), name, amount, every, next: $('suFecha').value, since: S.activeMonth, cat: $('suCat').value, sub: true, mt: now() });
+    }
+    limpiar('suNombre', 'suImporte', 'suFecha'); $('suCada').value = '1'; verSu(); save(); render();
+  });
+  $('suMover').addEventListener('change', e => {
+    const id = e.target.value, buscar = () => S.fixed.concat(S.yearly).find(x => x.id === id), x = buscar(); if (!x) return;
+    const cambiar = () => { const y = buscar(); if (y) { y.sub = !y.sub; y.mt = now(); } };
+    cambiar(); e.target.blur(); save(); render();
+    conDeshacer(`«${x.name}» ${x.sub ? 'pasado a' : 'sacado de'} suscripciones`, cambiar);
+  });
+
   $('xAdd').addEventListener('click', () => {
     const name = texto('xNombre'); if (!name) return;
     const amount = numero('xImporte', 0); if (amount === null) return;
@@ -1059,6 +1275,7 @@
   }
 
   const ACC = {
+    permitirApuntar() { $('gImporte').value = $('pPrecio').value; $('pPrecio').value = ''; pintarPermitir(); alFormulario(); },
     irAjustes() { ir('ajustes'); },
     irCierre() { $('cierre').scrollIntoView({ block: 'center' }); },
     irSueldo() { $('sueldo').scrollIntoView({ block: 'center' }); $('sueldo').focus({ preventScroll: true }); },
@@ -1363,7 +1580,7 @@
     if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
     if (parseFloat(t) > 0) $('gImporte').value = parseFloat(t);
     if (p.get('concepto')) $('gNombre').value = p.get('concepto').trim();
-    if (cats().includes(p.get('categoria'))) $('gCat').value = p.get('categoria');
+    if (cats().includes(p.get('categoria'))) $('gCat').value = p.get('categoria'); else catSola();
     setTimeout(alFormulario, 250);
   }
   let diaVisto = hoyIso();
@@ -1373,7 +1590,7 @@
   try { const t = localStorage.getItem(K_DATOS); if (t) S = normal(JSON.parse(t)); } catch (e) { console.error(e); }
   pintarTema(); fechas(); render(); porUrl();
   window.addEventListener('load', () => { if (S.code) conectar(S.code); });
-  window.__mg = { fusionar, canon, normal, calcular, apartar, yaApartado, mesDe, rango, sumarMeses, estado: () => S };
+  window.__mg = { fusionar, canon, normal, calcular, apartar, yaApartado, mesDe, rango, sumarMeses, permitir, calcularFondo, sugerencias, estado: () => S };
 
   if ('serviceWorker' in navigator) {
     const habia = !!navigator.serviceWorker.controller; let ya = false;
