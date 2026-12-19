@@ -138,6 +138,19 @@
   tr:last-child td { border-bottom: none; }
   .scroll { overflow-x: auto; }
 
+  dialog {
+    margin: auto; width: min(460px, calc(100vw - 20px)); max-height: calc(100vh - 20px); overflow-y: auto;
+    background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px;
+  }
+  dialog::backdrop { background: rgba(0,0,0,.5); }
+  dialog h2 { font-size: 1.15rem; margin-bottom: 10px; }
+  dialog h3 { font-size: .98rem; margin: 16px 0 4px; }
+  dialog .muted { margin-bottom: 10px; }
+  dialog .lin { display: flex; justify-content: space-between; padding: 3px 0; font-size: .93rem; }
+  dialog .marca { display: flex; align-items: center; gap: 10px; color: var(--text); font-size: .86rem; margin-bottom: 12px; }
+  dialog .marca input { width: 20px; height: 20px; min-height: 0; flex: none; }
+  dialog .btn + .btn { margin-top: 8px; }
+
   .chart { position: relative; margin-top: 10px; }
   .tip {
     position: absolute; top: 0; pointer-events: none; background: var(--card); border: 1px solid var(--border);
@@ -383,11 +396,13 @@
 <button id="fab" aria-label="Añadir gasto" hidden>+</button>
 <div id="undo" role="status" hidden><span id="undoMsg"></span><button id="undoBtn">Deshacer</button></div>
 
+<dialog id="dCierre" aria-labelledby="dcTitulo"></dialog>
+
 <script>
 (function () {
   'use strict';
   // Actualizar en cada cambio publicado (se ve al pie de Ajustes)
-  const VERSION = '18 de diciembre de 2026';
+  const VERSION = '19 de diciembre de 2026';
   // OJO: todas las apps de este dominio comparten el almacenamiento del navegador.
   // Estas claves son propias para no mezclarse nunca con la app de casa.
   const K_DATOS = 'misGastos_v1', K_TEMA = 'misGastos_tema', K_COPIA = 'misGastos_copia';
@@ -431,7 +446,8 @@
   // ---------- Estado ----------
   // fixed:    [{id, name, amount, since}]                       gastos de todos los meses
   // yearly:   [{id, name, amount, every, next, since, cat}]     gastos no mensuales
-  // balances: [{id, date, bank, savings}]                       fotos del saldo
+  // balances: [{id, date, bank, savings, cierre}]               fotos del saldo; cierre = mes que
+  //                                                              ya está contado entero en esa foto
   // months:   { "2027-01": { salary, variable:[], extra:[], paid:{idFijo:{on, amount, name, mt}} } }
   function vacio() {
     return {
@@ -599,6 +615,26 @@
     if (c.length) return { v: suma(c, k => calcular(k).gastado) / c.length, n: c.length };
     const fijos = suma(S.fixed, f => f.amount) + suma(S.yearly, y => y.amount / y.every);
     return { v: Math.max(fijos, calcular(S.activeMonth).gastado), n: 0 };
+  }
+
+  // Saldo que debería haber al cerrar el mes k. Se parte del último saldo apuntado y se
+  // suma solo lo que se movió DESPUÉS, para no contar nada dos veces.
+  function saldoAlCierre(k, conSueldo) {
+    const fin = iso(rango(k)[1]), hoy = hoyIso(), fecha = hoy > fin ? fin : hoy;
+    const b = S.balances.filter(x => x.date <= fecha && !(x.cierre >= k)).sort((p, q) => p.date < q.date ? -1 : p.date > q.date ? 1 : (p.mt || 0) - (q.mt || 0)).pop();
+    if (!b) return { fecha, base: null };
+    const suyo = mesDe(deIso(b.date));
+    const ks = Object.keys(S.months).filter(m => m <= k && (b.cierre ? m > b.cierre : m >= suyo)).sort();
+    const primero = !b.cierre && ks.length && mirar(ks[0]).salary > 0 ? ks[0] : null;   // ¿ese saldo ya llevaba el sueldo?
+    if (conSueldo === undefined) conSueldo = ks[0] === suyo;
+    let mov = 0;
+    ks.forEach(m => {
+      const d = mirar(m), tras = f => b.cierre || m !== suyo || f > b.date;
+      if (!(m === primero && conSueldo)) mov += d.salary || 0;
+      mov += suma(d.extra.filter(x => tras(x.date)), x => x.amount) - suma(d.variable.filter(x => tras(x.date)), x => x.amount)
+        - suma(Object.values(d.paid).filter(x => x.on && tras(iso(new Date(x.mt || 0)))), x => x.amount);
+    });
+    return { fecha, base: b, primero, conSueldo, bank: Math.round((b.bank + mov) * 100) / 100, savings: b.savings };
   }
 
   // ---------- Pintar ----------
@@ -793,7 +829,7 @@
     pone('saldoStats', t.map(x => `<div class="stat"><div class="k">${x[0]}</div><div class="v">${x[1]}</div><div class="s">${x[2]}</div></div>`).join(''));
     grafico($('saldoChart'), l.map(b => ({ x: deIso(b.date).getTime(), v: tot(b), eje: corta(deIso(b.date)), tip: `<b>${larga(deIso(b.date))}</b><br>Banco: ${fmt(b.bank)}<br>Ahorros: ${fmt(b.savings)}<br>Total: ${fmt(tot(b))}` })),
       { linea: true, vacio: 'Con dos saldos apuntados verás aquí la evolución.', min: 2 });
-    pone('listaSaldos', l.length ? l.slice().reverse().map(b => `<li><span class="n">${larga(deIso(b.date))}<small>Banco ${fmt(b.bank)} · Ahorros ${fmt(b.savings)}</small></span><span class="a">${fmt(tot(b))}</span>
+    pone('listaSaldos', l.length ? l.slice().reverse().map(b => `<li><span class="n">${larga(deIso(b.date))}<small>Banco ${fmt(b.bank)} · Ahorros ${fmt(b.savings)}${b.cierre ? ' · cierre de ' + nombreMes(b.cierre).toLowerCase() : ''}</small></span><span class="a">${fmt(tot(b))}</span>
       <button class="ico" data-a="delSaldo" data-id="${b.id}" aria-label="Borrar saldo del ${larga(deIso(b.date))}">✕</button></li>`).join('') : '<li class="empty">Ninguno todavía.</li>');
   }
 
@@ -966,6 +1002,62 @@
     limpiar('cNombre', 'cEmoji'); marca('customCats', 'hiddenCats'); save(); render();
   });
 
+  // ---------- Cerrar el mes ----------
+  let cierreK = '', cierreFecha = '', pasado = 0;
+  function abrirCierre(k) {
+    cierreK = k; pasado = 0;
+    const c = calcular(k), p = c.fijos.filter(f => !f.on), e = saldoAlCierre(k), ya = S.balances.find(b => b.cierre === k), sig = mover(k, 1);
+    cierreFecha = e.fecha;
+    const sobra = c.puesto && c.ahorro > 0.004, dia = larga(deIso(e.fecha));
+    pone('dCierre', `<h2 id="dcTitulo">Cerrar ${nombreMes(k)}</h2>
+      <div class="lin"><span>Ingresos</span><b>${fmt(c.ingresos)}</b></div>
+      <div class="lin"><span>Gastos</span><b>${fmt(c.gastado)}</b></div>
+      <div class="lin"><span>${c.puesto && c.ahorro < -0.004 ? 'Te has pasado' : 'Te ha sobrado'}</span><b class="${!c.puesto ? '' : c.ahorro < -0.004 ? 'red' : 'green'}">${c.puesto ? fmt(Math.abs(c.ahorro)) : 'sin calcular'}</b></div>
+      ${c.puesto ? '' : '<div class="aviso mal" style="margin:10px 0 0;">Falta el sueldo de este mes.</div>'}
+      ${p.length ? `<div class="aviso" style="margin:10px 0 0;">Sin marcar como pagado: ${esc(p.map(f => f.name).join(', '))}. No contará como gasto.</div>` : ''}
+      ${sobra && e.base ? `<h3>¿Cuánto pasas a ahorros?</h3>
+        <p class="muted">El resto se queda en el banco.${c.apartar > 0.004 ? ` Este mes tocaba apartar ${fmt(c.apartar)} para pagos futuros.` : ''}</p>
+        <div class="row" style="flex-wrap:nowrap;"><div><input type="number" id="dcPasar" min="0" step="0.01" inputmode="decimal" value="0" aria-label="Cantidad que pasas a ahorros"></div>
+        <button class="chk" data-a="cierreTodo" style="min-height:42px;">Todo</button><button class="chk" data-a="cierreNada" style="min-height:42px;">Nada</button></div>` : ''}
+      <h3>Tu saldo a ${dia}</h3>
+      <p class="muted">${e.base ? `Calculado desde el que apuntaste el ${larga(deIso(e.base.date))}. Compáralo con tu banco y corrígelo si no coincide` : 'No hay un saldo anterior del que partir. Si quieres, escribe lo que tienes'}, sin contar el sueldo de ${nombreMes(sig).toLowerCase()}.</p>
+      ${ya ? `<div class="aviso">Este mes ya lo cerraste con ${fmt(ya.bank)} en el banco y ${fmt(ya.savings)} en ahorros. Lo que guardes ahora lo sustituye.</div>` : ''}
+      ${e.primero ? `<label class="marca"><input type="checkbox" id="dcSueldo"${e.conSueldo ? ' checked' : ''}><span>El saldo del ${corta(deIso(e.base.date))} ya incluía el sueldo de ${nombreMes(e.primero).toLowerCase()}</span></label>` : ''}
+      <div class="row"><div><label for="dcBanco">En el banco (€)</label><input type="number" id="dcBanco" step="0.01" inputmode="decimal" value="${e.base ? e.bank : ''}"></div>
+        <div><label for="dcAhorros">En ahorros (€)</label><input type="number" id="dcAhorros" step="0.01" inputmode="decimal" value="${e.base ? e.savings : ''}"></div></div>
+      <p class="muted">La app no mueve dinero: si pasas algo a ahorros, haz la transferencia en tu banco.</p>
+      <button class="btn" data-a="cierreOk">Cerrar y abrir ${nombreMes(sig)}</button>
+      <button class="btn sec" data-a="cierreSinSaldo">Cerrar sin apuntar saldo</button>
+      <button class="btn sec" data-a="cierreCancelar">Cancelar</button>`);
+    if ($('dcPasar')) $('dcPasar').addEventListener('input', pasarAhorros);
+    if ($('dcSueldo')) $('dcSueldo').addEventListener('change', ev => { const t = mirar(e.primero).salary; mueve('dcBanco', ev.target.checked ? -t : t); });
+    $('dCierre').showModal(); $('dCierre').scrollTop = 0;
+  }
+  // Suma a lo que haya escrito, para respetar las correcciones hechas a mano
+  function mueve(id, n) { $(id).value = Math.round(((parseFloat($(id).value) || 0) + n) * 100) / 100; }
+  function pasarAhorros() {
+    const v = Math.max(0, Math.round((parseFloat($('dcPasar').value) || 0) * 100) / 100), d = v - pasado;
+    pasado = v; mueve('dcBanco', -d); mueve('dcAhorros', d);
+  }
+  function cerrarMes(saldo) {
+    const k = cierreK, sig = mover(k, 1), fecha = cierreFecha;
+    $('dCierre').close();
+    if (S.activeMonth !== k) { alert(`${nombreMes(k)} ya se ha cerrado desde otro dispositivo.`); return; }
+    let id = null, antes = null;
+    if (saldo) {
+      const ya = S.balances.find(b => b.cierre === k) || S.balances.find(b => b.date === fecha);
+      if (ya) { antes = Object.assign({}, ya); id = ya.id; Object.assign(ya, saldo, { date: fecha, cierre: k, mt: now() }); }
+      else { id = uid(); S.balances.push(Object.assign({ id, date: fecha, cierre: k, mt: now() }, saldo)); }
+    }
+    S.activeMonth = verMes = sig; marca('activeMonth'); save(); render(); scrollTo(0, 0);
+    conDeshacer(`${nombreMes(k)} cerrado`, () => {
+      S.activeMonth = verMes = k; marca('activeMonth');
+      if (!id) return;
+      S.balances = S.balances.filter(b => b.id !== id);
+      if (antes) S.balances.push(Object.assign(antes, { mt: now() })); else enterrar(id);
+    });
+  }
+
   const ACC = {
     irAjustes() { ir('ajustes'); },
     irCierre() { $('cierre').scrollIntoView({ block: 'center' }); },
@@ -1001,13 +1093,16 @@
         mes(k).variable = mes(k).variable.filter(x => x.id !== g.id); enterrar(g.id);
       });
     },
-    cerrar() {
-      const k = S.activeMonth, c = calcular(k), sig = mover(k, 1), p = c.fijos.filter(f => !f.on);
-      if (!confirm(`¿Cerrar ${nombreMes(k)}?\n\nIngresos: ${fmt(c.ingresos)}${c.puesto ? '' : ' (falta el sueldo)'}\nGastos: ${fmt(c.gastado)}\nAhorro: ${c.puesto ? fmt(c.ahorro) : 'sin calcular'}`
-        + (p.length ? `\n\nOJO: no has marcado como pagado: ${p.map(f => f.name).join(', ')}. No contarán como gasto.` : '')
-        + `\n\nSe abrirá ${nombreMes(sig)}. Podrás volver a ${nombreMes(k)} cuando quieras.`)) return;
-      S.activeMonth = verMes = sig; marca('activeMonth'); save(); render(); scrollTo(0, 0);
-      conDeshacer(`${nombreMes(k)} cerrado`, () => { S.activeMonth = verMes = k; marca('activeMonth'); });
+    cerrar() { abrirCierre(S.activeMonth); },
+    cierreTodo() { $('dcPasar').value = Math.max(0, calcular(cierreK).ahorro).toFixed(2); pasarAhorros(); },
+    cierreNada() { $('dcPasar').value = 0; pasarAhorros(); },
+    cierreCancelar() { $('dCierre').close(); },
+    cierreSinSaldo() { cerrarMes(null); },
+    cierreOk() {
+      if ($('dcBanco').value === '' && $('dcAhorros').value === '') { cerrarMes(null); return; }
+      const bank = numero('dcBanco'); if (bank === null) return;
+      const savings = $('dcAhorros').value === '' ? 0 : numero('dcAhorros'); if (savings === null) return;
+      cerrarMes({ bank, savings });
     },
     reabrir() {
       const k = verMes;
